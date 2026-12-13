@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="7" fill="#050b05"/>
+  <g transform="translate(1.15 1.6) scale(.9)">
+    <g id="mark">
+      <path fill="#4eff82" d="M2 26 7 6H19L16 11H11L10.25 14H16L13 19H9L7.25 26Z"/>
+      <path fill="#ff912b" d="M14 26 17 14 21.8 6H31L28 11H23L22.25 14H28L25 19H21L19.25 26Z"/>
+    </g>
+  </g>
+</svg>

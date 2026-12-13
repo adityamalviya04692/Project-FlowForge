@@ -13,7 +13,8 @@ function Root() {
   useEffect(() => {
     const on = () => {
       setHash(location.hash);
-      window.scrollTo({ top: 0 });
+      if (location.hash.startsWith('#/app') || !location.hash || location.hash === '#/')
+        window.scrollTo({ top: 0, behavior: 'instant' });
     };
     addEventListener('hashchange', on);
     return () => removeEventListener('hashchange', on);

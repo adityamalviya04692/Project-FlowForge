@@ -1,28 +1,8 @@
+import Signals from './Signals';
 import { useEffect, useRef, useState } from 'react';
 import './landing.css';
-
-/* FlowForge's front page, written as the brochure for its imaginary 1980s data terminal. The one moving
-   thing is the CRT: it powers on, boots FLOWFORGE OS and draws the demo pipeline step by step (row counts
-   are the real ones for the bundled sample data), then idles with data flowing. Everything else waits
-   for the visitor. Reduced motion skips straight to the running pipeline. */
-
 const GITHUB = 'https://github.com/adityamalviya04692/Project-FlowForge';
 const APP = '#/app';
-
-const BOOT = ['FLOWFORGE OS 1.0   (C) 2026 FLOWFORGE SYSTEMS', 'MEMORY TEST .............. 4096K OK', 'DUCKDB-WASM ENGINE ........ READY', 'MOUNT /sample/orders.csv .. 3,200 ROWS', 'LOAD PIPELINE orders_to_daily_revenue'];
-const NODES = [
-  { id: 'Orders', kind: 'SOURCE', rows: '3,200', x: 16, y: 26 },
-  { id: 'Latest version', kind: 'DEDUPE', rows: '3,000', x: 196, y: 26 },
-  { id: 'Valid orders', kind: 'FILTER', rows: '2,751', x: 376, y: 26 },
-  { id: 'Add customer', kind: 'JOIN', rows: '2,751', x: 16, y: 150 },
-  { id: 'Daily revenue', kind: 'AGGREGATE', rows: '92', x: 196, y: 150 },
-  { id: 'gold.daily_revenue', kind: 'OUTPUT', rows: 'DELTA', x: 376, y: 150 },
-];
-const W = 150;
-const H = 62;
-const BOOT_END = 2.5;
-const STEP = 0.42; // seconds per pipeline step after the boot text
-
 const CODE: Record<string, string> = {
   'DuckDB SQL': `WITH latest AS (
   SELECT * EXCLUDE (rn) FROM (
@@ -65,86 +45,6 @@ const SPECS: [string, string][] = [
   ['Price', 'Free and open source (MIT)'],
 ];
 
-function useClock(reduce: boolean) {
-  const [t, setT] = useState(reduce ? 99 : 0);
-  useEffect(() => {
-    if (reduce) return;
-    let raf = 0;
-    const start = performance.now();
-    const tick = (now: number) => {
-      const s = (now - start) / 1000;
-      setT(s);
-      if (s < BOOT_END + NODES.length * STEP + 1) raf = requestAnimationFrame(tick); // stop once settled
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [reduce]);
-  return t;
-}
-
-function Crt() {
-  const reduce = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const t = useClock(reduce);
-  const done = (i: number) => t >= BOOT_END + (i + 1) * STEP;
-  const running = (i: number) => t >= BOOT_END + i * STEP && !done(i);
-  const settled = done(NODES.length - 1);
-  const edges: [number, number][] = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5]];
-  const path = ([a, b]: [number, number]) => {
-    const A = NODES[a];
-    const B = NODES[b];
-    if (A.y === B.y) return `M${A.x + W} ${A.y + H / 2} L${B.x} ${B.y + H / 2}`;
-    return `M${A.x + W / 2} ${A.y + H} C${A.x + W / 2} ${A.y + H + 40} ${B.x + W / 2} ${B.y - 40} ${B.x + W / 2} ${B.y}`;
-  };
-  return (
-    <div className="ff-crt" aria-label="The FlowForge workstation booting and running the demo pipeline" role="img">
-      <div className="ff-bezel">
-        <div className={`ff-screen${reduce ? ' on' : ''}`}>
-          <div className="ff-power" aria-hidden="true" />
-          {t < BOOT_END + 0.2 ? (
-            <pre className="ff-boot">
-              {BOOT.map((line, i) => {
-                const start = 0.45 + i * 0.36;
-                const shown = Math.round(Math.max(0, Math.min(1, (t - start) / 0.3)) * line.length);
-                return shown > 0 ? <span key={line}>{line.slice(0, shown)}{'\n'}</span> : null;
-              })}
-              <i className="ff-cursor" />
-            </pre>
-          ) : (
-            <svg viewBox="0 0 542 236" className="ff-graph">
-              {edges.map((e, k) => (
-                <g key={k}>
-                  <path d={path(e)} className={`ff-edge${done(e[0]) ? ' drawn' : ''}`} pathLength={1} />
-                  {settled && !reduce && (
-                    <circle r="3" className="ff-packet">
-                      <animateMotion dur="1.6s" repeatCount="indefinite" begin={`${k * 0.27}s`} path={path(e)} />
-                    </circle>
-                  )}
-                </g>
-              ))}
-              {NODES.map((n, i) => (
-                <g key={n.id} transform={`translate(${n.x} ${n.y})`}>
-                  {/* the inner group carries the CSS entrance; a CSS transform would replace the translate above */}
-                  <g className={`ff-node${t >= BOOT_END + i * STEP ? ' in' : ''}${running(i) ? ' run' : ''}${done(i) ? ' ok' : ''}`}>
-                    <rect width={W} height={H} />
-                    <text x="10" y="18" className="ff-kind">{n.kind}</text>
-                    <text x="10" y="37" className="ff-name">{n.id}</text>
-                    <text x="10" y="53" className="ff-rows">{done(i) ? (n.rows === 'DELTA' ? 'WRITTEN · DELTA' : `${n.rows} ROWS`) : running(i) ? 'RUNNING…' : ''}</text>
-                  </g>
-                </g>
-              ))}
-              {settled && <text x="16" y="230" className="ff-status">RUN OK · 6 STEPS · ROWS VERIFIED AGAINST /sample</text>}
-            </svg>
-          )}
-        </div>
-      </div>
-      <div className="ff-chin">
-        <span className="ff-badge">FORGE–80</span>
-        <span className={`ff-led${t > 0.2 ? ' on' : ''}`} aria-hidden="true" />
-      </div>
-    </div>
-  );
-}
-
 function CodeTabs() {
   const names = Object.keys(CODE);
   const [tab, setTab] = useState(0);
@@ -158,82 +58,383 @@ function CodeTabs() {
     <div className="ff-code">
       <div className="ff-tabs" role="tablist" ref={tabs}>
         {names.map((n, i) => (
-          <button key={n} role="tab" aria-selected={tab === i} className={tab === i ? 'on' : ''} onClick={() => setTab(i)}>{n}</button>
+          <button key={n} role="tab" aria-selected={tab === i} className={tab === i ? 'on' : ''} onClick={() => setTab(i)}>
+            {n}
+          </button>
         ))}
         <i className="ff-tab-bar" style={{ transform: `translateX(${bar.x}px)`, width: bar.w }} aria-hidden="true" />
       </div>
-      <pre key={tab} className="ff-code-body" role="tabpanel"><code>{CODE[names[tab]]}</code></pre>
+      <pre key={tab} className="ff-code-body" role="tabpanel">
+        <code>{CODE[names[tab]]}</code>
+      </pre>
     </div>
   );
 }
 
-export default function Landing() {
+const chapters = ['Workstation', 'Workflow', 'Code', 'Features', 'Engine', 'FAQ'];
+const steps = [
+  [
+    'Load',
+    'Start with a file.',
+    'Drop a CSV, JSON or Parquet file onto the canvas. Or start with the sample orders, products and customers.',
+  ],
+  [
+    'Transform',
+    'Keep the latest order.',
+    'Sort updates by timestamp and keep one row per order. Remove cancelled orders before computing revenue.',
+  ],
+  ['Join', 'Connect the tables.', 'Join orders to customers and products. Check the schema and preview rows at each step.'],
+  [
+    'Export',
+    'Ship the result.',
+    'Group revenue by day. Download generated SQL, PySpark or a dbt project for the pipeline you just built.',
+  ],
+];
+const faq = [
+  ['Do I need to install DuckDB?', 'No. FlowForge loads DuckDB-WASM in the browser when you open the workstation.'],
+  [
+    'Can I use my own data?',
+    'Yes. Add CSV, JSON or Parquet files in the workstation. Start with a small file if your device has limited memory.',
+  ],
+  [
+    'Where does my data go?',
+    'Your files are processed in this browser. Save the pipeline definition and keep your source files so you can reopen it later.',
+  ],
+  [
+    'Does FlowForge run Spark?',
+    'Local execution uses DuckDB. FlowForge generates Spark SQL and PySpark for you to review and run in your Spark environment.',
+  ],
+  ['Is it free?', 'Yes. The project is open source under the MIT license.'],
+];
+function Label({ n }: { n: number }) {
   return (
-    <div className="ff-landing">
-      <nav className="ff-nav">
-        <a className="ff-brand" href="#/"><span className="ff-mark" aria-hidden="true" />FlowForge</a>
-        <div className="ff-links">
-          <a href="#code">Generated code</a>
-          <a href="#specs">Specifications</a>
-          <a href={GITHUB} target="_blank" rel="noreferrer">GitHub</a>
+    <div className="ff-label">
+      0{n}　{chapters[n - 1]}
+    </div>
+  );
+}
+function Brand() {
+  return (
+    <a className="ff-logo" href="#top">
+      <svg viewBox="2 6 29 20" width="36" height="25" aria-hidden="true">
+        <use href="./flowforge.svg#mark" />
+      </svg>
+      FlowForge
+    </a>
+  );
+}
+function Metrics() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current!;
+    let id = 0;
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      const start = performance.now();
+      function draw(now: number) {
+        const t = Math.min(1, (now - start) / 1250);
+        el.querySelectorAll('b').forEach(
+          (x) => (x.textContent = Math.round(Number(x.dataset.value) * (1 - (1 - t) ** 3)).toLocaleString('en-US')),
+        );
+        if (t < 1) id = requestAnimationFrame(draw);
+      }
+      id = requestAnimationFrame(draw);
+    });
+    io.observe(el);
+    return () => {
+      io.disconnect();
+      cancelAnimationFrame(id);
+    };
+  }, []);
+  return (
+    <div className="ff-metrics" ref={ref}>
+      {[
+        [3200, 'Order rows'],
+        [600, 'Customers'],
+        [72, 'Products'],
+        [16, 'Pipeline steps'],
+        [2, 'Outputs'],
+      ].map(([v, l]) => (
+        <div key={l}>
+          <b data-value={v}>{v}</b>
+          {l}
         </div>
-        <a className="ff-btn" href={APP}>Power on</a>
-      </nav>
-
-      <header className="ff-hero">
-        <div className="ff-copy">
-          <p className="ff-model">Model FF–8086 · browser workstation</p>
-          <h1>Draw the pipeline. Ship the code.</h1>
-          <p className="ff-lede">FlowForge is a visual ETL workstation that runs every step on DuckDB inside your browser, shows the rows at each node, and writes the SQL, PySpark and dbt you would have written by hand.</p>
-          <div className="ff-cta">
-            <a className="ff-btn big" href={APP}>Power on the workstation</a>
-            <a className="ff-btn big ghost" href={GITHUB} target="_blank" rel="noreferrer">Read the source</a>
+      ))}
+    </div>
+  );
+}
+export default function Landing() {
+  const [running, setRunning] = useState(true);
+  const [menu, setMenu] = useState(false);
+  const [active, setActive] = useState('');
+  const [step, setStep] = useState(0);
+  const [opened, setOpened] = useState(-1);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = root.current!,
+      workflow = el.querySelector<HTMLElement>('#Workflow')!,
+      deck = el.querySelector<HTMLElement>('.ff-deck')!;
+    const sections = Array.from(el.querySelectorAll('section[id]'));
+    const watcher = new IntersectionObserver(
+      (entries) => entries.forEach((e) => e.target.classList.toggle('shown', e.isIntersecting)),
+      { rootMargin: '0px 0px -4% 0px' },
+    );
+    el.querySelectorAll('h2,.ff-feature,.ff-intro p,.ff-code,.ff-faq,.ff-metrics,.ff-word').forEach((x) => {
+      x.classList.add('enter');
+      watcher.observe(x);
+    });
+    let raf = 0;
+    function update() {
+      raf = 0;
+      const vh = innerHeight,
+        rect = workflow.getBoundingClientRect(),
+        r = deck.getBoundingClientRect();
+      const current = sections.filter((s) => s.getBoundingClientRect().top <= vh * 0.38).pop();
+      setActive(current?.id ?? '');
+      setStep(Math.max(0, Math.min(3, Math.round((-rect.top / (rect.height - vh)) * 3))));
+      if (r.top < vh && r.bottom > 0)
+        deck.style.setProperty('--tilt', Math.max(-8, Math.min(26, (r.top / vh - 0.12) * 36)) + 'deg');
+    }
+    const scroll = () => {
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener('scroll', scroll, { passive: true });
+    window.addEventListener('resize', scroll);
+    return () => {
+      watcher.disconnect();
+      cancelAnimationFrame(raf);
+      window.removeEventListener('scroll', scroll);
+      window.removeEventListener('resize', scroll);
+    };
+  }, []);
+  const go = (i: number) => {
+    const node = document.getElementById('Workflow')!;
+    window.scrollTo({
+      top: node.getBoundingClientRect().top + scrollY + (i * (node.offsetHeight - innerHeight)) / 3,
+      behavior: 'smooth',
+    });
+  };
+  return (
+    <div
+      className="ff-landing"
+      ref={root}
+      id="top"
+      data-running={running}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') setMenu(false);
+      }}
+    >
+      <header className="ff-nav">
+        <Brand />
+        <nav className={menu ? 'open' : ''}>
+          {chapters.map((x) => (
+            <a key={x} href={'#' + x} aria-current={active === x ? 'location' : undefined} onClick={() => setMenu(false)}>
+              {x}
+            </a>
+          ))}
+        </nav>
+        <button
+          className="ff-play"
+          aria-label={running ? 'Pause animation' : 'Play animation'}
+          onClick={() => setRunning(!running)}
+        >
+          {running ? 'Ⅱ' : '▶'}
+        </button>
+        <a className="ff-action compact" href={APP}>
+          ↗　Open app
+        </a>
+        <button className="ff-menu" aria-expanded={menu} onClick={() => setMenu(!menu)} aria-label="Menu">
+          {menu ? '×' : '☰'}
+        </button>
+      </header>
+      <div className="ff-hero">
+        <div className="ff-label">Visual ETL workstation</div>
+        <h1>
+          <span>Draw the pipeline.</span>
+          <span>Ship the code.</span>
+        </h1>
+        <div className="ff-wave">
+          <Signals running={running} />
+          <div className="ff-read">
+            <span>
+              Orders<b>3,200</b>
+            </span>
+            <span>
+              Steps<b>16</b>
+            </span>
+            <span>
+              Outputs<b>02</b>
+            </span>
           </div>
         </div>
-        <Crt />
-      </header>
-
-      <section className="ff-steps" aria-label="How it works">
-        {[
-          ['Load', 'Drop CSV, Parquet or JSON files, or start from the sample warehouse of orders, customers and products.'],
-          ['Wire', 'Connect transforms on the canvas. Each node runs on DuckDB and previews its rows, schema and quality checks.'],
-          ['Export', 'Download the pipeline as DuckDB SQL, Spark SQL, PySpark or a dbt project, ready to review and deploy.'],
-        ].map(([h, p], i) => (
-          <article key={h}>
-            <span className="ff-step-n">{i + 1}</span>
-            <h3>{h}</h3>
-            <p>{p}</p>
-          </article>
-        ))}
+        <div className="ff-bottom">
+          <p>
+            Build a data pipeline on a canvas. Run it in your browser with DuckDB, inspect the rows at every step, then
+            export SQL, PySpark or dbt.
+          </p>
+          <div>
+            <div className="ff-actions">
+              <a href={APP} className="ff-action">
+                ↗　Open workstation
+              </a>
+              <a className="ff-action outline" href="#Workstation">
+                ▷　See it run
+              </a>
+            </div>
+            <small>Free and open source · No installation</small>
+          </div>
+        </div>
+      </div>
+      <div className="ff-ticker">
+        <div>
+          {Array.from({ length: 4 }, (_, i) => (
+            <span key={i} aria-hidden={i > 0}>
+              CSV · Parquet · JSON　　 ✳　　 Local DuckDB execution　　 ✳　　 Column previews　　 ✳　　 Quality checks　　
+              ✳　　 SQL · PySpark · dbt　　 ✳　　{' '}
+            </span>
+          ))}
+        </div>
+      </div>
+      <div className="ff-intro">
+        <div className="ff-label">Why FlowForge</div>
+        <p>
+          Follow one order from source to sale. <em>See where a row disappears</em>, which join changed the count and how the
+          final number was calculated.
+        </p>
+      </div>
+      <section id="Workstation">
+        <Label n={1} />
+        <div className="ff-head">
+          <h2>
+            One canvas.
+            <br />
+            Every step.
+          </h2>
+          <p>
+            Open a working 16-step pipeline. Select a node to see the records behind it, then change a rule and run it again.
+          </p>
+        </div>
+        <div className="ff-deck">
+          <a href={APP} aria-label="Open the sample workstation">
+            <img
+              src="./workstation.webp"
+              width="1500"
+              height="920"
+              alt="FlowForge visual pipeline editor with orders and customers"
+            />
+            <span>Launch workstation ↗</span>
+          </a>
+        </div>
       </section>
-
-      <section className="ff-section" id="code">
-        <div className="ff-section-head">
-          <h2>The same pipeline, three ways out.</h2>
-          <p>Excerpts of what FlowForge generates for the demo pipeline. Switch targets; the logic stays the same.</p>
+      <section id="Workflow">
+        <div className="ff-stick">
+          <Label n={2} />
+          <h2>From orders to revenue.</h2>
+          <div className="ff-stage">
+            <div key={step} className="ff-step">
+              <small>0{step + 1} / 04</small>
+              <h3>{steps[step][1]}</h3>
+              <p>{steps[step][2]}</p>
+            </div>
+            <div className="ff-points">
+              <Signals cloud running={running} />
+            </div>
+          </div>
+          <div className="ff-dots">
+            {steps.map(([x], i) => (
+              <button key={x} aria-pressed={step === i} onClick={() => go(i)}>
+                {x}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+      <section id="Code">
+        <Label n={3} />
+        <div className="ff-head">
+          <h2>
+            One pipeline.
+            <br />
+            Three languages.
+          </h2>
+          <p>
+            Switch between excerpts of the daily revenue query. Open the workstation to generate code for your own graph.
+          </p>
         </div>
         <CodeTabs />
       </section>
-
-      <section className="ff-section" id="specs">
-        <div className="ff-section-head">
-          <h2>Specifications</h2>
+      <section id="Features">
+        <Label n={4} />
+        <h2>Inside the workstation.</h2>
+        <div className="ff-features">
+          {[
+            ['Transform', 'Filter records, derive columns and run window functions.', '3200 → 3000 → 2751'],
+            ['Validate', 'Stop a run when a key is missing or a value falls outside its range.', '✓　NOT NULL'],
+            ['Inspect', 'Preview rows, types and generated SQL for any node.', 'order_id　VARCHAR'],
+            ['Export', 'Download a dbt project or take the SQL and PySpark code.', 'daily_revenue.sql'],
+          ].map(([name, text, example], i) => (
+            <a className="ff-feature" key={name} href={APP}>
+              <small>0{i + 1}　↗</small>
+              <h3>{name}</h3>
+              <p>{text}</p>
+              <code>{example}</code>
+            </a>
+          ))}
         </div>
-        <dl className="ff-specs">
+      </section>
+      <section id="Engine">
+        <Label n={5} />
+        <h2>The sample warehouse.</h2>
+        <Metrics />
+        <dl>
           {SPECS.map(([k, v]) => (
-            <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>{v}</dd>
+            </div>
           ))}
         </dl>
       </section>
-
-      <section className="ff-final">
-        <h2>Your data never leaves the terminal.</h2>
-        <a className="ff-btn big" href={APP}>Power on</a>
+      <section id="FAQ">
+        <div>
+          <Label n={6} />
+          <h2>
+            Questions
+            <br />& answers.
+          </h2>
+        </div>
+        <div>
+          {faq.map(([q, a], i) => (
+            <div key={q} className="ff-faq">
+              <button aria-expanded={opened === i} onClick={() => setOpened(opened === i ? -1 : i)}>
+                {q}
+                <span>+</span>
+              </button>
+              <div>
+                <p>{a}</p>
+              </div>
+            </div>
+          ))}
+        </div>
       </section>
-
-      <footer className="ff-foot">
-        <span>FlowForge · MIT licensed</span>
-        <a href="https://adityamalviya04692.github.io/Portfolio/" target="_blank" rel="noreferrer">Built by Aditya Malviya</a>
+      <footer>
+        <div>
+          <Brand />
+          <a href={GITHUB} target="_blank" rel="noreferrer">
+            GitHub ↗
+          </a>
+          <a href="https://adityamalviya04692.github.io/Portfolio/">Aditya Malviya ↗</a>
+          <a href={APP}>Open workstation ↗</a>
+        </div>
+        <a className="ff-word" href="#top">
+          FlowForge
+        </a>
+        <div>
+          <small>FF–8086 · Browser workstation</small>
+          <a href="#top">Back to top ↑</a>
+        </div>
       </footer>
     </div>
   );
